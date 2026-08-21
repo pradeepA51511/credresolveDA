@@ -1,0 +1,2 @@
+raw_rows,golden_rows,exact_duplicate_rows_dropped,rows_with_reused_reference
+25500,25000,500,7217

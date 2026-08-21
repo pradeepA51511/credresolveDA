@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CredResolve Recovery Performance — Executive View (Real Data)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#1a1f2b; --muted:#6b7280; --card:#ffffff; --bg:#f4f5f7; --accent:#c0392b; --good:#1e824c; --warn:#b7791f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 28px 10px; }
+  header h1 { margin:0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .grid { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 10px 28px; }
+  .kpi { background: var(--card); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;}
+  .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .charts { display:grid; grid-template-columns: 1.4fr 1fr; gap:14px; padding: 6px 28px 20px; }
+  .card { background: var(--card); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .card h3 { margin: 0 0 6px; font-size: 13px; }
+  .card p.note { font-size: 11.5px; color: var(--muted); margin: 4px 0 8px; }
+  canvas { max-height: 240px; }
+  .verdict { padding: 10px 28px 4px; }
+  .verdict-box { background:#fdecea; border-left:4px solid var(--accent); border-radius:6px; padding:12px 16px; font-size:13px; }
+  .verdict-box b { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Recovery Performance — Real Dataset Findings</h1>
+  <p>collections_30k_dataset, Jan–Aug 2026 (Aug partial). Golden dataset: deduplicated, denominator-corrected.</p>
+</header>
+
+<div class="verdict">
+  <div class="verdict-box">
+    <b>Verdict:</b> No genuine month-on-month improvement is present in this dataset. Raw recovered amount is
+    flat (Jan vs Jul ≈ 0% change) and recovery rate against a fixed population is flat (≈0% change). Any
+    "improving" reading comes entirely from computing the rate against a shrinking denominator that excludes
+    accounts as they resolve to written-off / closed / paid — that excluded share grows from 10.5% of the book
+    in January to 37.4% by July. This is a reporting-logic artifact, not an operational result.
+  </div>
+</div>
+
+<div class="grid" id="kpiGrid"></div>
+
+<div class="charts">
+  <div class="card">
+    <h3>Reported rate (shrinking denominator) vs. true rate (fixed denominator)</h3>
+    <p class="note">Same numerator (deduplicated recovered amount) both lines — only the population changes.</p>
+    <canvas id="mainChart"></canvas>
+  </div>
+  <div class="card">
+    <h3>Share of book excluded from the reported denominator</h3>
+    <p class="note">Accounts marked WRITEOFF / CLOSED / PAID, dropped from the population used to calculate the reported rate.</p>
+    <canvas id="excludedChart"></canvas>
+  </div>
+</div>
+
+<div class="charts">
+  <div class="card">
+    <h3>Raw recovered amount by month (₹M, deduplicated)</h3>
+    <p class="note">The actual numerator — flat across the period, no trend.</p>
+    <canvas id="amountChart"></canvas>
+  </div>
+  <div class="card">
+    <h3>Payment record quality</h3>
+    <p class="note">Of 25,500 raw payment rows.</p>
+    <canvas id="dqChart"></canvas>
+  </div>
+</div>
+
+<script>
+fetch('dashboard_data.json').then(r => r.json()).then(d => {
+  const kpi = document.getElementById('kpiGrid');
+  const full_amt = d.golden_amount.slice(0,7); // exclude partial Aug
+  const full_rep = d.reported_rate.slice(0,7);
+  const full_true = d.true_rate.slice(0,7);
+  const amtChange = ((full_amt[6]/full_amt[0])-1)*100;
+  const repChange = ((full_rep[6]/full_rep[0])-1)*100;
+  const trueChange = ((full_true[6]/full_true[0])-1)*100;
+  const kpis = [
+    ["Raw recovered amount change", amtChange.toFixed(1)+"%", "Jan vs Jul, deduplicated"],
+    ["Reported rate change (shrinking denom.)", "+"+repChange.toFixed(0)+"%", "looks like improvement"],
+    ["True rate change (fixed denom.)", trueChange.toFixed(1)+"%", "actual result: flat"],
+    ["Denominator exclusion, Jan \u2192 Jul", d.pct_excluded[0]+"% \u2192 "+d.pct_excluded[6]+"%", "the entire explanation"],
+  ];
+  kpis.forEach(([label, value, sub]) => {
+    kpi.insertAdjacentHTML('beforeend', `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`);
+  });
+
+  new Chart(document.getElementById('mainChart'), {
+    type: 'line',
+    data: { labels: d.months, datasets: [
+      { label: 'Reported rate (shrinking denom.)', data: d.reported_rate, borderColor: '#c0392b', backgroundColor:'transparent', tension:.25 },
+      { label: 'True rate (fixed denom.)', data: d.true_rate, borderColor: '#1e824c', backgroundColor:'transparent', tension:.25 },
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:12,font:{size:11}}}}, scales:{y:{ticks:{callback:v=>v+'%'}}} }
+  });
+
+  new Chart(document.getElementById('excludedChart'), {
+    type: 'bar',
+    data: { labels: d.months, datasets: [{ label:'% excluded', data: d.pct_excluded, backgroundColor:'#b7791f99' }]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>v+'%'}}} }
+  });
+
+  new Chart(document.getElementById('amountChart'), {
+    type: 'bar',
+    data: { labels: d.months, datasets: [{ label:'Recovered amount (\u20b9M)', data: d.golden_amount, backgroundColor:'#2c5f8a99' }]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+  });
+
+  new Chart(document.getElementById('dqChart'), {
+    type: 'doughnut',
+    data: { labels: ['Clean rows','Exact duplicates removed','Reused reference (flagged)'],
+      datasets: [{ data: [d.golden_payment_rows - d.ref_reuse, d.exact_dupes, d.ref_reuse],
+        backgroundColor: ['#1e824c','#c0392b','#b7791f'] }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:12,font:{size:11}}}} }
+  });
+});
+</script>
+</body>
+</html>
