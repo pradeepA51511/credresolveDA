@@ -1,7 +1,8 @@
-# CredResolve Data Analyst Assignment — Submission (Real Dataset)
+# Collections Analytics — Data Quality & Recovery Metrics
 
-Dataset: `collections_30k_dataset.zip`, as provided. 17 tables, ~8 months of activity
-(Dec 2025 – Aug 2026, August partial).
+An educational data-analyst case study using **17 synthetic relational datasets**. The supplied [dataset notes](data/raw/original_dataset_README.md) identify generated data with seed 42 and deliberately injected quality issues. The modeled period is approximately December 2025–August 2026 (August partial).
+
+This is not analysis of verified real borrowers or measured business results. Figures below describe the supplied synthetic case.
 
 ## Headline finding
 
@@ -13,6 +14,10 @@ grows from 10.5% of the book in January to 37.4% by July, which alone produces a
 in the reported rate with zero real change underneath it.
 
 Full reasoning: `memo/Executive_Memo.docx` and `quality_report/data_quality_report.md`.
+
+## What this demonstrates
+
+SQL deduplication, metric-denominator analysis, data-quality diagnostics and communicating what the available evidence cannot establish.
 
 ## Contents
 
@@ -40,7 +45,7 @@ cd ../notebook && jupyter nbconvert --to notebook --execute analysis.ipynb --out
 ## Notes on this submission
 
 - **Part 4's counterfactual design (as framed in the brief) doesn't fit this data.** The brief
-  assumes a single mid-year targeting-strategy switch; the real data shows four strategy versions
+  assumes a single mid-year targeting-strategy switch; the supplied data shows four strategy versions
   running concurrently across the whole period. This is stated explicitly rather than forcing a
   before/after design onto data that doesn't support one — a cross-sectional comparison was run
   instead and found no measurable difference between strategy versions.
@@ -49,3 +54,10 @@ cd ../notebook && jupyter nbconvert --to notebook --execute analysis.ipynb --out
 - **Agent-level analysis (tenure, productivity) is not reliable in this feed** — `employee_code`,
   the closest thing to a stable person key, itself maps to multiple different agent names in over a
   thousand cases. This is reported as a finding, not glossed over.
+
+
+## Reproducibility limits
+
+The repository currently includes large raw/golden CSVs and a roughly 103 MB SQLite database. The database is a generated artifact; a future improvement is a deterministic loader that rebuilds it from the CSVs, records row counts and checksums, and runs automated assertions. Do not remove the database until that rebuild path is verified.
+
+The repository documentation and dataset notes were reviewed, but the full 17-table analysis was not rerun in that review. The published numbers remain the original submission's reported results.
